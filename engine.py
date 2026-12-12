@@ -12,7 +12,51 @@ import numpy as np
 import pandas as pd
 import requests
 
-BINANCE_KLINES = "https://api.binance.com/api/v3/klines"
+# Binance documents this host for public market-data-only REST requests.
+# Keep the standard API host as a fallback.
+BINANCE_KLINES_URLS = (
+    "https://data-api.binance.vision/api/v3/klines",
+    "https://api.binance.com/api/v3/klines",
+)
+
+
+def _request_klines(params: dict, timeout: int = 20) -> list:
+    """Fetch one public kline page, trying Binance's market-data host first.
+
+    The raised RuntimeError includes the HTTP status and a short response body
+    so a deployment log can show whether the request was blocked or malformed.
+    """
+    errors = []
+    headers = {
+        "Accept": "application/json",
+        "User-Agent": "ICP-Research-Lab/13",
+    }
+    for endpoint in BINANCE_KLINES_URLS:
+        try:
+            response = requests.get(
+                endpoint, params=params, timeout=timeout, headers=headers
+            )
+            response.raise_for_status()
+            rows = response.json()
+            if not isinstance(rows, list):
+                raise ValueError(
+                    f"Unexpected Binance response from {endpoint}: "
+                    f"{str(rows)[:300]}"
+                )
+            return rows
+        except requests.HTTPError as exc:
+            response = exc.response
+            status = response.status_code if response is not None else "unknown"
+            body = response.text[:300] if response is not None else str(exc)
+            errors.append(f"{endpoint} -> HTTP {status}: {body}")
+        except (requests.RequestException, ValueError) as exc:
+            errors.append(f"{endpoint} -> {type(exc).__name__}: {exc}")
+
+    raise RuntimeError(
+        "Could not download Binance public candles. "
+        "Tried the market-data endpoint and the standard endpoint. "
+        + " | ".join(errors)
+    )
 MIN_TRADES = 100          # a rule needs this many holdout trades to be considered
 HOLDOUT_FRACTION = 0.30   # last 30% of history is never used for selection
 ALPHA = 0.05              # null-test significance level
@@ -33,9 +77,7 @@ def fetch_history(symbol: str = "ICPUSDT", interval: str = "4h", candles: int = 
                   "limit": min(1000, limit_total - total)}
         if end_time is not None:
             params["endTime"] = end_time
-        r = requests.get(BINANCE_KLINES, params=params, timeout=20)
-        r.raise_for_status()
-        rows = r.json()
+        rows = _request_klines(params, timeout=20)
         if not rows:
             break
         frames.append(pd.DataFrame(rows).iloc[:, :6])

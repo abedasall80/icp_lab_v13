@@ -11,6 +11,10 @@ them with random entries. It never places orders and never connects to an exchan
   3. better than random entries (p < 0.05).
 - Otherwise it stays SHADOW: no alerts and no paper trades.
 
+## Candle data source
+- Public spot candles are requested from Binance's market-data-only REST host (`data-api.binance.vision`), with `api.binance.com` as a fallback.
+- These endpoints provide public market data and do not require an API key. See Binance's official Market Data Only documentation.
+
 ## Run locally
     pip install -r requirements.txt
     python cli.py --symbol ICPUSDT --interval 4h --candles 3000

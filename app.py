@@ -3,8 +3,8 @@ import streamlit as st
 
 import engine
 
-st.set_page_config(page_title="ICP Research Lab", layout="wide")
-st.title("ICP Research Lab")
+st.set_page_config(page_title="ICP Research Lab V13 Fib", layout="wide")
+st.title("ICP Research Lab V13 Fib")
 st.caption("Research only. Paper analysis of historical candles. No orders are placed. "
            "Results are historical and do not predict future returns.")
 
@@ -16,8 +16,14 @@ with st.sidebar:
 
 if run:
     with st.spinner("Downloading candles and running the protocol..."):
-        df = engine.fetch_history(symbol, interval, candles)
-        res = engine.run_research(df)
+        try:
+            df = engine.fetch_history(symbol, interval, candles)
+            res = engine.run_research(df)
+        except Exception as exc:
+            st.error("تعذر جلب بيانات الشموع أو إكمال التحليل.")
+            st.code(str(exc))
+            st.stop()
+
     st.subheader(f"Selected: {res['selected']}  |  Gate: {res['gate']}")
     st.write(res["reason"])
     st.dataframe(res["table"].round(4), use_container_width=True)
